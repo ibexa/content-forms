@@ -249,6 +249,7 @@ final readonly class ContentFormProcessor implements EventSubscriberInterface
         $content = $data->getContentDraft();
         $contentInfo = $content->getContentInfo();
         $versionInfo = $data->getContentDraft()->getVersionInfo();
+        $referrerLocation = $event->getOption('referrerLocation');
 
         $event->setPayload('content', $content);
 
@@ -257,6 +258,9 @@ final readonly class ContentFormProcessor implements EventSubscriberInterface
             $parentLocation = $this->locationService->loadParentLocationsForDraftContent($versionInfo)[0];
             $redirectionLocationId = $parentLocation->getId();
             $redirectionContentId = $parentLocation->getContentId();
+        } elseif ($referrerLocation !== null) {
+            $redirectionLocationId = $referrerLocation->getId();
+            $redirectionContentId = $referrerLocation->getContentId();
         } else {
             $redirectionLocationId = $contentInfo->getMainLocationId();
             $redirectionContentId = $contentInfo->getId();
