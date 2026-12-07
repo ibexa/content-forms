@@ -29,6 +29,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\FormConfigInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 
 #[CoversClass(ContentFormProcessor::class)]
@@ -39,6 +40,8 @@ final class ContentFormProcessorTest extends TestCase
     private const int PUBLISHED_MAIN_LOCATION_ID = 77;
     private const int REFERRER_LOCATION_ID = 55;
     private const int TREE_ROOT_LOCATION_ID = 2;
+    private const int PARENT_LOCATION_ID = 88;
+    private const int PARENT_CONTENT_ID = 99;
     private const string LANGUAGE_CODE = 'eng-GB';
     private const string GENERATED_URL = 'generated-url';
 
@@ -233,6 +236,164 @@ final class ContentFormProcessorTest extends TestCase
         ];
     }
 
+    public function testProcessCancelRedirectsToReferrerLocation(): void
+    {
+        $versionInfo = $this->createCancelVersionInfo();
+        $event = $this->createCancelEvent($versionInfo, new Location([
+            'id' => self::REFERRER_LOCATION_ID,
+            'contentInfo' => new ContentInfo(['id' => self::CONTENT_ID]),
+        ]));
+
+        $contentService = $this->createMock(ContentService::class);
+        $contentService
+            ->expects($this->once())
+            ->method('loadVersions')
+            ->willReturn([$versionInfo, $this->createCancelVersionInfo()]);
+        $contentService
+            ->expects($this->once())
+            ->method('deleteVersion')
+            ->with($versionInfo);
+
+        $this->processCancel(
+            $event,
+            $contentService,
+            self::createStub(LocationService::class),
+            $this->createRouterExpecting(self::CONTENT_ID, self::REFERRER_LOCATION_ID)
+        );
+    }
+
+    public function testProcessCancelRedirectsToMainLocationWithoutReferrerLocation(): void
+    {
+        $versionInfo = $this->createCancelVersionInfo();
+        $event = $this->createCancelEvent($versionInfo, null);
+
+        $contentService = $this->createMock(ContentService::class);
+        $contentService
+            ->expects($this->once())
+            ->method('loadVersions')
+            ->willReturn([$versionInfo, $this->createCancelVersionInfo()]);
+        $contentService
+            ->expects($this->once())
+            ->method('deleteVersion')
+            ->with($versionInfo);
+
+        $this->processCancel(
+            $event,
+            $contentService,
+            self::createStub(LocationService::class),
+            $this->createRouterExpecting(self::CONTENT_ID, self::DRAFT_MAIN_LOCATION_ID)
+        );
+    }
+
+    public function testProcessCancelRedirectsToParentLocationForSingleVersionContent(): void
+    {
+        $versionInfo = $this->createCancelVersionInfo();
+        $event = $this->createCancelEvent($versionInfo, new Location([
+            'id' => self::REFERRER_LOCATION_ID,
+            'contentInfo' => new ContentInfo(['id' => self::CONTENT_ID]),
+        ]));
+
+        $contentService = $this->createMock(ContentService::class);
+        $contentService
+            ->expects($this->once())
+            ->method('loadVersions')
+            ->willReturn([$versionInfo]);
+        $contentService
+            ->expects($this->once())
+            ->method('deleteVersion')
+            ->with($versionInfo);
+
+        $locationService = $this->createMock(LocationService::class);
+        $locationService
+            ->expects($this->once())
+            ->method('loadParentLocationsForDraftContent')
+            ->with($versionInfo)
+            ->willReturn([
+                new Location([
+                    'id' => self::PARENT_LOCATION_ID,
+                    'contentInfo' => new ContentInfo(['id' => self::PARENT_CONTENT_ID]),
+                ]),
+            ]);
+
+        $this->processCancel(
+            $event,
+            $contentService,
+            $locationService,
+            $this->createRouterExpecting(self::PARENT_CONTENT_ID, self::PARENT_LOCATION_ID)
+        );
+    }
+
+    private function processCancel(
+        FormActionEvent $event,
+        ContentService $contentService,
+        LocationService $locationService,
+        RouterInterface $router
+    ): void {
+        $processor = new ContentFormProcessor(
+            $contentService,
+            $locationService,
+            $router,
+            self::createStub(ConfigResolverInterface::class),
+            self::createStub(ContentPublicationStrategyInterface::class)
+        );
+
+        $processor->processCancel($event);
+
+        $response = $event->getResponse();
+        self::assertInstanceOf(RedirectResponse::class, $response);
+        self::assertSame(self::GENERATED_URL, $response->getTargetUrl());
+    }
+
+    private function createCancelVersionInfo(): VersionInfo
+    {
+        $contentInfo = new ContentInfo([
+            'id' => self::CONTENT_ID,
+            'mainLocationId' => self::DRAFT_MAIN_LOCATION_ID,
+        ]);
+
+        $versionInfo = self::createStub(VersionInfo::class);
+        $versionInfo->method('getContentInfo')->willReturn($contentInfo);
+
+        return $versionInfo;
+    }
+
+    private function createCancelEvent(
+        VersionInfo $versionInfo,
+        ?Location $referrerLocation
+    ): FormActionEvent {
+        $draft = self::createStub(Content::class);
+        $draft->method('getVersionInfo')->willReturn($versionInfo);
+        $draft->method('getContentInfo')->willReturn($versionInfo->getContentInfo());
+
+        return $this->createEvent(
+            $this->createUpdateData($draft),
+            $this->createForm(),
+            ['referrerLocation' => $referrerLocation],
+            'cancel'
+        );
+    }
+
+    private function createRouterExpecting(
+        int $contentId,
+        int $locationId
+    ): RouterInterface {
+        $router = $this->createMock(RouterInterface::class);
+        $router
+            ->expects($this->once())
+            ->method('generate')
+            ->with(
+                'ibexa.content.view',
+                [
+                    'contentId' => $contentId,
+                    'locationId' => $locationId,
+                ],
+                UrlGeneratorInterface::ABSOLUTE_URL
+            )
+            ->willReturn(self::GENERATED_URL);
+
+        return $router;
+    }
+
     private function createDraft(
         ?int $mainLocationId,
         int $status
@@ -315,8 +476,9 @@ final class ContentFormProcessorTest extends TestCase
     private function createEvent(
         ContentCreateData | ContentUpdateData $data,
         FormInterface $form,
-        array $options = []
+        array $options = [],
+        string $action = 'publish'
     ): FormActionEvent {
-        return new FormActionEvent($form, $data, 'publish', $options);
+        return new FormActionEvent($form, $data, $action, $options);
     }
 }
