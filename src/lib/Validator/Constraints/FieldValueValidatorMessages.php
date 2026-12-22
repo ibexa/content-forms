@@ -28,6 +28,10 @@ class FieldValueValidatorMessages implements TranslationContainerInterface
             new Message("User login '%login%' already in use. Enter a unique login.", 'validators'),
             new Message("Email '%email%' is used by another user. You must enter a unique email.", 'validators'),
             new Message('Invalid login format.', 'validators'),
+            new Message(
+                "Value for required field definition '%identifier%' is empty in the main language '%mainLanguageCode%'. The field is not translatable and the '%languageCode%' translation uses the main language value, so fill it in the main language.",
+                'validators'
+            ),
         ];
     }
 }
