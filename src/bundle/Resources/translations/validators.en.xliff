@@ -16,6 +16,11 @@
         <target state="new">Invalid login format.</target>
         <note>key: Invalid login format.</note>
       </trans-unit>
+      <trans-unit id="80e66cae0ca54aaa3b234a622dba9f308b3f1212" resname="Value for required field definition '%identifier%' is empty in the main language '%mainLanguageCode%'. The field is not translatable and the '%languageCode%' translation uses the main language value, so fill it in the main language.">
+        <source>Value for required field definition '%identifier%' is empty in the main language '%mainLanguageCode%'. The field is not translatable and the '%languageCode%' translation uses the main language value, so fill it in the main language.</source>
+        <target state="new">Value for required field definition '%identifier%' is empty in the main language '%mainLanguageCode%'. The field is not translatable and the '%languageCode%' translation uses the main language value, so fill it in the main language.</target>
+        <note>key: Value for required field definition '%identifier%' is empty in the main language '%mainLanguageCode%'. The field is not translatable and the '%languageCode%' translation uses the main language value, so fill it in the main language.</note>
+      </trans-unit>
       <trans-unit id="ebc14cb83d0a7c93f869de82c4fbfce05c9b208a" resname="User login '%login%' already in use. Enter a unique login.">
         <source>User login '%login%' already in use. Enter a unique login.</source>
         <target state="new">User login '%login%' already in use. Enter a unique login.</target>

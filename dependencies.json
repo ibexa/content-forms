@@ -1,0 +1,11 @@
+{
+  "recipesEndpoint": "",
+  "packages": [
+    {
+      "requirement": "dev-IBX-12280-improving-messages-for-untranslatable-fields as 4.6.x-dev",
+      "repositoryUrl": "https://github.com/ibexa/core.git",
+      "package": "ibexa/core",
+      "shouldBeAddedAsVCS": false
+    }
+  ]
+}
